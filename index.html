@@ -110,6 +110,7 @@
 
     <footer>
       A primeira abertura baixa o Python do navegador (Pyodide) e o MarkItDown, cerca de 40 MB; depois fica no cache.<br>
+      Tabelas de PDF saem em CSV com ponto e vírgula (blocos <code>```csv</code>); nas demais, em tabela Markdown.<br>
       Imagens e áudio não são convertidos (dependem de serviços externos).<br>
       Baseado no <a href="https://github.com/microsoft/markitdown" target="_blank" rel="noopener">MarkItDown</a> (Microsoft, licença MIT) e no <a href="https://pyodide.org" target="_blank" rel="noopener">Pyodide</a>.<br>
       © 2026 Marlon Soares Sigales — Todos os direitos reservados.
@@ -203,6 +204,17 @@ def converter(dados, nome):
     info = StreamInfo(filename=nome, extension=ext)
     r = _md.convert_stream(io.BytesIO(bytes(dados)), stream_info=info)
     return r.markdown
+`);
+      // Conversor de PDF próprio: tabelas viram CSV com ";" (o pdfplumber não roda no navegador).
+      const resp = await fetch("pdf_tabelas.py?v=20261128b");
+      if (!resp.ok) throw new Error("Não foi possível baixar pdf_tabelas.py");
+      pyodide.FS.writeFile("/home/pyodide/pdf_tabelas.py", await resp.text());
+      await pyodide.runPythonAsync(`
+import sys
+if "/home/pyodide" not in sys.path:
+    sys.path.insert(0, "/home/pyodide")
+from pdf_tabelas import PdfTabelasCsvConverter
+_md.register_converter(PdfTabelasCsvConverter(), priority=0.0)
 `);
       status("Pronto. Escolha ou arraste os arquivos.", 100);
       setTimeout(() => { progEl.style.width = "0"; }, 800);

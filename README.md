@@ -7,7 +7,7 @@ Converte arquivos variados em Markdown (.md) direto no navegador, usando o [Mark
 Formatos: PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx/.xls), HTML, CSV, JSON, XML, TXT, EPUB, Jupyter (.ipynb), Outlook (.msg) e ZIP.
 
 Limitações no navegador:
-- PDF sai como texto corrido (sem a detecção de tabelas do pdfplumber, que depende de biblioteca nativa).
+- Tabelas de PDF são remontadas pela posição das palavras na página e saem como CSV brasileiro (`;` entre colunas, uma linha por linha da tabela) dentro de blocos ```csv. O pdfplumber, que o MarkItDown usa para isso, depende de biblioteca nativa e não roda no navegador.
 - Imagens e áudio não são convertidos.
 - A primeira abertura baixa cerca de 40 MB (Pyodide + bibliotecas); depois fica em cache.
 
