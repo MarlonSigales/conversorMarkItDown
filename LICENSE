@@ -1,0 +1,7 @@
+Copyright (c) 2026 Marlon Soares Sigales. Todos os direitos reservados.
+
+É proibida a cópia, modificação ou redistribuição deste código, total ou parcial,
+sem autorização prévia e por escrito do autor.
+
+Componentes de terceiros carregados em tempo de execução mantêm suas licenças:
+MarkItDown (Microsoft, MIT), Pyodide (MPL-2.0) e demais pacotes Python (licenças próprias).

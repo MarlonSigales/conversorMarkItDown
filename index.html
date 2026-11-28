@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<!--
+  Conversor para Markdown (MarkItDown no navegador)
+  © 2026 Marlon Soares Sigales — Todos os direitos reservados.
+  Usa o MarkItDown da Microsoft (licença MIT), executado via Pyodide.
+-->
+<html lang="pt-BR" spellcheck="true">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Conversor para Markdown</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px 12px;
+      box-sizing: border-box;
+      background-color: #f4f4f9;
+    }
+    .container {
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+      text-align: center;
+      max-width: 760px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    h2 { margin-top: 0; }
+    .sub { color: #555; font-size: 14px; margin: -6px 0 16px; }
+    #drop {
+      border: 2px dashed #9bb7d4;
+      border-radius: 8px;
+      padding: 28px 12px;
+      cursor: pointer;
+      color: #345;
+      background: #f8fbff;
+      transition: background .15s, border-color .15s;
+    }
+    #drop.over { background: #e6f0ff; border-color: #007bff; }
+    #drop small { display: block; margin-top: 8px; color: #667; }
+    #fileInput { display: none; }
+    button {
+      padding: 10px 14px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:hover { background-color: #0056b3; }
+    button:disabled { background-color: #9bb7d4; cursor: not-allowed; }
+    button.sec { background: #e9eef5; color: #234; }
+    button.sec:hover { background: #d6dfeb; }
+    #status {
+      margin: 14px 0 0;
+      font-size: 14px;
+      color: #345;
+      min-height: 18px;
+    }
+    #status.erro { color: #b00020; }
+    .barra { height: 4px; background: #e9eef5; border-radius: 2px; overflow: hidden; margin-top: 6px; }
+    .barra div { height: 100%; width: 0; background: #007bff; transition: width .3s; }
+    #lista { margin-top: 18px; text-align: left; }
+    .item { border: 1px solid #dde3ea; border-radius: 6px; margin-bottom: 14px; overflow: hidden; }
+    .item header {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      padding: 10px; background: #f7f9fc; border-bottom: 1px solid #dde3ea;
+    }
+    .item header .nome { flex: 1 1 200px; font-weight: bold; word-break: break-all; font-size: 14px; }
+    .item header button { padding: 6px 10px; font-size: 13px; }
+    .item textarea {
+      width: 100%; min-height: 220px; box-sizing: border-box; border: 0; padding: 10px;
+      font-family: Consolas, "Courier New", monospace; font-size: 13px; resize: vertical;
+    }
+    .item .msg { padding: 10px; font-size: 14px; }
+    .item .msg.erro { color: #b00020; }
+    #acoesGerais { display: none; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+    footer { margin-top: 18px; font-size: 12px; color: #667; line-height: 1.5; }
+    footer a { color: #0056b3; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Converter arquivos para Markdown</h2>
+    <p class="sub">Usa o <b>MarkItDown</b> da Microsoft, rodando no seu navegador. Os arquivos não são enviados para nenhum servidor.</p>
+
+    <div id="drop" tabindex="0" role="button" aria-label="Escolher arquivos">
+      <b>Clique para escolher</b> ou arraste os arquivos aqui
+      <small>PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx/.xls), HTML, CSV, JSON, XML, TXT, EPUB, Jupyter (.ipynb), Outlook (.msg) e ZIP</small>
+    </div>
+    <input type="file" id="fileInput" multiple>
+
+    <div id="status">Preparando o conversor…</div>
+    <div class="barra"><div id="progresso"></div></div>
+
+    <div id="lista"></div>
+
+    <div id="acoesGerais">
+      <button id="btnTudo" class="sec">⬇️ Baixar tudo em um .md</button>
+      <button id="btnLimpar" class="sec">🗑️ Limpar</button>
+    </div>
+
+    <footer>
+      A primeira abertura baixa o Python do navegador (Pyodide) e o MarkItDown, cerca de 40 MB; depois fica no cache.<br>
+      Imagens e áudio não são convertidos (dependem de serviços externos).<br>
+      Baseado no <a href="https://github.com/microsoft/markitdown" target="_blank" rel="noopener">MarkItDown</a> (Microsoft, licença MIT) e no <a href="https://pyodide.org" target="_blank" rel="noopener">Pyodide</a>.<br>
+      © 2026 Marlon Soares Sigales — Todos os direitos reservados.
+    </footer>
+  </div>
+
+  <script>
+    // Versão do Pyodide (Python 3.12 no navegador). Pode ser trocada por ?pyodide=URL para testes.
+    const PYODIDE_URL = new URLSearchParams(location.search).get("pyodide")
+      || "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+    const MARKITDOWN_VERSAO = "0.1.9";
+
+    const statusEl = document.getElementById("status");
+    const progEl = document.getElementById("progresso");
+    const listaEl = document.getElementById("lista");
+    const dropEl = document.getElementById("drop");
+    const inputEl = document.getElementById("fileInput");
+    const acoesEl = document.getElementById("acoesGerais");
+
+    let pronto = null;          // Promise do carregamento
+    let pyodide = null;
+    const resultados = [];      // {nome, md}
+    let fila = Promise.resolve();
+
+    function status(txt, pct, erro) {
+      statusEl.textContent = txt;
+      statusEl.className = erro ? "erro" : "";
+      if (pct !== undefined) progEl.style.width = pct + "%";
+    }
+
+    function carregarScript(src) {
+      return new Promise((ok, falha) => {
+        const s = document.createElement("script");
+        s.src = src; s.onload = ok;
+        s.onerror = () => falha(new Error("Não foi possível baixar " + src));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function preparar() {
+      status("Baixando o Python do navegador (Pyodide)…", 5);
+      await carregarScript(PYODIDE_URL + "pyodide.js");
+      pyodide = await loadPyodide({ indexURL: PYODIDE_URL });
+
+      status("Instalando bibliotecas de base…", 30);
+      await pyodide.loadPackage([
+        "micropip", "beautifulsoup4", "charset-normalizer", "requests",
+        "lxml", "pandas", "xlrd", "cryptography", "Pillow"
+      ]);
+
+      status("Instalando o MarkItDown e os leitores de PDF, Word, PowerPoint e Excel…", 60);
+      await pyodide.runPythonAsync(`
+import micropip, sys, types
+
+# O MarkItDown exige o magika (IA de detecção de tipo, usa onnxruntime, que não roda no navegador).
+# Substituímos por uma versão vazia: o tipo é deduzido pela extensão do arquivo.
+mg = types.ModuleType("magika")
+class _Resultado:
+    status = "unavailable"
+    prediction = None
+class _Magika:
+    def identify_stream(self, stream):
+        return _Resultado()
+mg.Magika = _Magika
+sys.modules["magika"] = mg
+
+await micropip.install("markitdown==${MARKITDOWN_VERSAO}", deps=False)
+await micropip.install([
+    "markdownify", "defusedxml", "mammoth", "openpyxl",
+    "python-pptx", "pdfminer.six", "olefile"
+])
+
+# pdfplumber depende do pypdfium2 (nativo, não roda no navegador). Sem ele, o
+# MarkItDown usa só o pdfminer para o PDF (texto corrido, sem detecção de tabelas).
+try:
+    await micropip.install("pdfplumber", deps=False)
+    import pdfplumber
+except Exception:
+    pp = types.ModuleType("pdfplumber")
+    def _sem_pdfplumber(*a, **k):
+        raise RuntimeError("pdfplumber indisponível")
+    pp.open = _sem_pdfplumber
+    sys.modules["pdfplumber"] = pp
+
+import io
+from markitdown import MarkItDown, StreamInfo
+_md = MarkItDown(enable_plugins=False)
+
+def converter(dados, nome):
+    ext = "." + nome.rsplit(".", 1)[-1].lower() if "." in nome else None
+    info = StreamInfo(filename=nome, extension=ext)
+    r = _md.convert_stream(io.BytesIO(bytes(dados)), stream_info=info)
+    return r.markdown
+`);
+      status("Pronto. Escolha ou arraste os arquivos.", 100);
+      setTimeout(() => { progEl.style.width = "0"; }, 800);
+    }
+
+    function baixar(nome, texto) {
+      const blob = new Blob([texto], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = nome;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    function nomeMd(nome) {
+      return nome.replace(/\.[^.]+$/, "") + ".md";
+    }
+
+    function criarItem(nome) {
+      const div = document.createElement("div");
+      div.className = "item";
+      const head = document.createElement("header");
+      const n = document.createElement("span");
+      n.className = "nome"; n.textContent = nome;
+      head.appendChild(n);
+      div.appendChild(head);
+      const msg = document.createElement("div");
+      msg.className = "msg"; msg.textContent = "Na fila…";
+      div.appendChild(msg);
+      listaEl.prepend(div);
+      return { div, head, msg };
+    }
+
+    async function converterArquivo(arquivo) {
+      const el = criarItem(arquivo.name);
+      try {
+        await pronto;
+        el.msg.textContent = "Convertendo…";
+        status("Convertendo " + arquivo.name + "…");
+        const buf = new Uint8Array(await arquivo.arrayBuffer());
+        const fn = pyodide.globals.get("converter");
+        const pyBuf = pyodide.toPy(buf);
+        let md;
+        try { md = fn(pyBuf, arquivo.name); } finally { pyBuf.destroy(); fn.destroy(); }
+        if (!md || !md.trim()) md = "(Nenhum texto encontrado neste arquivo.)";
+
+        const reg = { nome: arquivo.name, md };
+        resultados.push(reg);
+
+        const ta = document.createElement("textarea");
+        ta.value = md;
+        ta.spellcheck = false;
+        ta.addEventListener("input", () => { reg.md = ta.value; });
+        el.msg.replaceWith(ta);
+
+        const bCopiar = document.createElement("button");
+        bCopiar.textContent = "📋 Copiar";
+        bCopiar.onclick = async () => {
+          try { await navigator.clipboard.writeText(ta.value); }
+          catch (e) { ta.select(); document.execCommand("copy"); }
+          bCopiar.textContent = "✅ Copiado";
+          setTimeout(() => bCopiar.textContent = "📋 Copiar", 1500);
+        };
+        const bBaixar = document.createElement("button");
+        bBaixar.textContent = "⬇️ Baixar .md";
+        bBaixar.onclick = () => baixar(nomeMd(arquivo.name), ta.value);
+        el.head.append(bCopiar, bBaixar);
+
+        acoesEl.style.display = "flex";
+        status("Pronto. " + resultados.length + " arquivo(s) convertido(s).", 0);
+      } catch (e) {
+        console.error(e);
+        let txt = String(e && e.message || e);
+        const linhas = txt.trim().split("\n");
+        txt = linhas[linhas.length - 1];
+        if (/UnsupportedFormat|not supported/i.test(txt)) txt = "Formato não suportado.";
+        el.msg.className = "msg erro";
+        el.msg.textContent = "Não foi possível converter: " + txt;
+        status("Erro ao converter " + arquivo.name + ".", undefined, true);
+      }
+    }
+
+    function adicionar(arquivos) {
+      for (const f of arquivos) fila = fila.then(() => converterArquivo(f));
+    }
+
+    dropEl.addEventListener("click", () => inputEl.click());
+    dropEl.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inputEl.click(); } });
+    inputEl.addEventListener("change", () => { adicionar(inputEl.files); inputEl.value = ""; });
+    ["dragenter", "dragover"].forEach(ev => dropEl.addEventListener(ev, e => { e.preventDefault(); dropEl.classList.add("over"); }));
+    ["dragleave", "drop"].forEach(ev => dropEl.addEventListener(ev, e => { e.preventDefault(); dropEl.classList.remove("over"); }));
+    dropEl.addEventListener("drop", e => adicionar(e.dataTransfer.files));
+
+    document.getElementById("btnTudo").onclick = () => {
+      const txt = resultados.map(r => "# " + r.nome + "\n\n" + r.md.trim() + "\n").join("\n---\n\n");
+      baixar("conversao.md", txt);
+    };
+    document.getElementById("btnLimpar").onclick = () => {
+      resultados.length = 0; listaEl.innerHTML = ""; acoesEl.style.display = "none";
+      status("Pronto. Escolha ou arraste os arquivos.");
+    };
+
+    pronto = preparar().catch(e => {
+      console.error(e);
+      status("Falha ao preparar o conversor: " + (e.message || e) + ". Verifique a internet e recarregue a página.", 0, true);
+      throw e;
+    });
+  </script>
+
+</body>
+</html>
